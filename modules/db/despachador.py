@@ -40,7 +40,8 @@ def reportes_ra(db, auth, vars):
         db.wspendiente_central.clave,
         db.wspendiente_central.tiposerv,
         db.wspendiente_central.despachado,
-        db.wspendiente_central.equipo
+        db.wspendiente_central.equipo,
+        db.wspendiente_central.categcli,  # Para filtro LIMITADOS (LM)
     ]
     args = dict(distinct=True)  # , orderby=~db.wspendiente_central.folio)
     vars.limit and args.update(limitby=limitby(vars))

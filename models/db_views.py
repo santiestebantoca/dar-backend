@@ -110,6 +110,7 @@ tabla('wspendiente_central',
       Field('area_id'),
       Field('despachado', 'integer'),
       Field('equipo'),
+      Field('categcli'),  # Para filtro LIMITADOS (LM)
       primarykey=['folio', 'iddt'],
       migrate=False)
 
