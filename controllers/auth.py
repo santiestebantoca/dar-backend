@@ -120,6 +120,7 @@ def impersonate():
 
 @request.restful()
 def users():
+    @auth.requires_membership('administrador')
     def GET(*args, **vars):
         if 'name' in vars:
             q = db.usuario.name.contains(vars['name'])

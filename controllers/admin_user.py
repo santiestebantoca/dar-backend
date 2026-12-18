@@ -4,7 +4,8 @@ __author__ = 'jorge.santiesteban'
 
 @request.restful()
 def user():
-
+    
+    @Validate.admin
     def GET(id=None, **vars):        
         def deletable():
             q = db.asignacion.created_by == id

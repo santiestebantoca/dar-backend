@@ -5,6 +5,7 @@ __author__ = 'jorge.santiesteban'
 @request.restful()
 def areas_administradas():
 
+    @Validate.admin
     def GET(*args, **vars):
         if auth.has_membership('administrador'):
             res = db(db.area).select(
@@ -29,6 +30,7 @@ def areas_administradas():
 @request.restful()
 def territorios_administrados():
 
+    @Validate.admin
     def GET(*args, **vars):
         if auth.has_membership('administrador'):
             res = db(db.territorio).select(
@@ -53,6 +55,7 @@ def territorios_administrados():
 @request.restful()
 def grupos():
 
+    @Validate.admin
     def GET(*args, **vars):
         return response.json(db(db.grupo).select())
 
@@ -65,6 +68,7 @@ def grupos():
 @request.restful()
 def smsgrupos():
 
+    @Validate.admin
     def GET(*args, **vars):
         return response.json(db(db.smsgrupo).select())
 
@@ -77,6 +81,7 @@ def smsgrupos():
 @request.restful()
 def authgroup():
 
+    @Validate.admin
     def GET(*args, **vars):
         return response.json(db(db.auth_group).select())
 
@@ -84,3 +89,19 @@ def authgroup():
         raise HTTP(200, **headers)
 
     return locals()
+
+
+class Validate:
+
+    @staticmethod
+    def admin(fn):
+        def run(*k, **kw):
+            # Check if login as user (auth_user)
+            if auth and auth.user and 'username' in auth.user \
+                and (auth.has_membership('administrador') or
+                     auth.has_membership('administrador_territorial')):
+                return fn(*k, **kw)
+            else:
+                raise HTTP(403, 'Forbidden.')
+
+        return run

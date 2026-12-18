@@ -35,6 +35,7 @@ Important: (averia_id, telefono) is the dispatch case identifier
 
 @request.restful()
 def zonas():
+    @auth.requires_membership('despachador')
     def GET(*args, **vars):
         return response.json(db(db.zona_tp.area_id == vars['area_id']).select())
 
@@ -46,6 +47,7 @@ def zonas():
 
 @request.restful()
 def asignaciones():  # TODO: Check all this API. It is in the old pattern
+    @auth.requires_membership('despachador')
     def GET(*args, **vars):
         area = vars['area_id']
         usuario = auth.user_id
@@ -53,6 +55,7 @@ def asignaciones():  # TODO: Check all this API. It is in the old pattern
             'call asignaciones_tp({}, {})'.format(area, usuario))
         return response.json(res)
 
+    @auth.requires_membership('despachador')
     def POST(*args, **vars):
         destinatario = request.vars.destinatario_id
         zona = request.vars.zona_id
@@ -61,6 +64,7 @@ def asignaciones():  # TODO: Check all this API. It is in the old pattern
             destinatario, zona, create_by))[0][0]
         return response.json({'errors': {}, 'id': res})
 
+    @auth.requires_membership('despachador')
     def DELETE(id, **vars):
         db.executesql(
             'call terminar_asignacion_tp({},{})'.format(id, auth.user_id))
@@ -74,6 +78,7 @@ def asignaciones():  # TODO: Check all this API. It is in the old pattern
 
 @request.restful()
 def reportes():
+    @auth.requires_membership('despachador')
     def GET(id=None, **vars):
         if id:
             pass
@@ -90,6 +95,7 @@ def reportes():
 
 @request.restful()
 def despachado():
+    @auth.requires_membership('despachador')
     def GET(*args, **vars):
         """
         (averia_id)
@@ -126,6 +132,7 @@ def despachado():
                     res[row.telefono]['days'] = row.days
         return response.json(list(res.values()))
 
+    @auth.requires_membership('despachador')
     def PUT(*args, **vars):
         res = db(
             (db.despachado_tp.averia_id == vars['averia_id']) &
@@ -133,6 +140,7 @@ def despachado():
         ).update(buzon_deshabilitado=True)
         return response.json(res)
 
+    @auth.requires_membership('despachador')
     def POST(*args, **vars):
         """
         This function uses the API "http://10.30.12.8/api/despachar_tp.php"

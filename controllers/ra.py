@@ -60,6 +60,7 @@ x zona/
 
 @request.restful()
 def zonas():
+    @auth.requires_membership('despachador')
     def GET(*args, **vars):
         return response.json(db(db.zona.area_id == vars['area_id']).select())
 
@@ -71,6 +72,7 @@ def zonas():
 
 @request.restful()
 def centrales():
+    @auth.requires_membership('despachador')
     def GET(*args, **vars):
         return response.json(db(db.central.area_id == vars['area_id']).select())
 
@@ -83,12 +85,14 @@ def centrales():
 @request.restful()
 def asignaciones():
 
+    @auth.requires_membership('despachador')
     def GET(*args, **vars):
         area = vars['area_id']
         usuario = auth.user_id
         res = db.executesql('call asignaciones({}, {})'.format(area, usuario))
         return response.json(res)
 
+    @auth.requires_membership('despachador')
     def POST(*args, **vars):
         destinatario = request.vars.destinatario_id
         zona = request.vars.zona_id or 'NULL'
@@ -99,6 +103,7 @@ def asignaciones():
             destinatario, zona, central, region, create_by))[0][0]
         return response.json({'errors': {}, 'id': res})
 
+    @auth.requires_membership('despachador')
     def DELETE(id, **vars):
         db.executesql(
             'call terminar_asignacion({},{})'.format(id, auth.user_id))
@@ -112,6 +117,7 @@ def asignaciones():
 
 @request.restful()
 def reportes():
+    @auth.requires_membership('despachador')
     def GET(id=None, **vars):
         if id:
             pass
@@ -128,6 +134,7 @@ def reportes():
 
 @request.restful()
 def despachado():
+    @auth.requires_membership('despachador')
     def GET(*args, **vars):
         """
         (folio, iddt, grupo)
@@ -166,6 +173,7 @@ def despachado():
                     res[row.telefono]['days'] = row.days
         return response.json(list(res.values()))
 
+    @auth.requires_membership('despachador')
     def PUT(*args, **vars):
         res = db(
             (db.despachado.folio == vars['folio'])
@@ -174,6 +182,7 @@ def despachado():
         ).update(buzon_deshabilitado=True)
         return response.json(res)
 
+    @auth.requires_membership('despachador')
     def POST(*args, **vars):
         """
         This function uses the API "http://10.30.12.8/api/despachar.php"
@@ -210,6 +219,7 @@ def despachado():
 
 @request.restful()
 def ordenes():
+    @auth.requires_membership('despachador')
     def GET(*args, **vars):
         res = db(db.wsordeneserv_central.area_id == vars['area_id']).select()
         return response.json(res)
@@ -223,6 +233,7 @@ def ordenes():
 @request.restful()
 def despachado_os():
 
+    @auth.requires_membership('despachador')
     def GET(*args, **vars):
         """
         (idorden, idregion)
@@ -260,6 +271,7 @@ def despachado_os():
                     res[row.telefono]['days'] = row.days
         return response.json(list(res.values()))
 
+    @auth.requires_membership('despachador')
     def PUT(*args, **vars):
         res = db(
             (db.despachado_os.idorden == vars['idorden'])
@@ -268,6 +280,7 @@ def despachado_os():
         ).update(buzon_deshabilitado=True)
         return response.json(res)
 
+    @auth.requires_membership('despachador')
     def POST(*args, **vars):
         """
         This function uses the API "http://10.30.12.8/api/despachar_os.php"

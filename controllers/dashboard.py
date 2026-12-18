@@ -4,6 +4,7 @@ __author__ = 'jorge.santiesteban'
 
 @request.restful()
 def database():
+    @auth.requires_membership('administrador')
     def GET():
         t = request.args(0) or ['asignacion', 'pendiente', 'profile']
         d = {}
@@ -32,6 +33,7 @@ def database():
                 ))
         return response.json(d)
 
+    @auth.requires_membership('administrador')
     def DELETE(table, **vars):
         if table == 'asignacion':
             res = db(db.asignacion.termina != None).delete()
@@ -53,6 +55,7 @@ def database():
 
 @request.restful()
 def scripts():
+    @auth.requires_membership('administrador')
     def GET(*args, **vars):
         from datetime import timedelta
         cero = dict(hour=0, minute=0, second=0, microsecond=0)
@@ -93,6 +96,7 @@ def scripts():
 
 @request.restful()
 def sms():
+    @auth.requires_membership('administrador')
     def GET(*args, **vars):
         from datetime import timedelta
         smsgw = DAL(myconf.get('db.smsgw_uri'))

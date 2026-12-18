@@ -5,6 +5,7 @@ __author__ = 'jorge.santiesteban'
 @request.restful()
 def destinatarios():
 
+    @Validate.admin
     def GET(id=None, **vars):
         def deletable(clave_reparador):
             if not clave_reparador:

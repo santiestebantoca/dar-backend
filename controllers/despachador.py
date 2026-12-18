@@ -35,6 +35,7 @@ usuario_grupo: PK (id), FK (auth_user, grupo)  // user membership 'despachador'
 @request.restful()
 def area_automatico_log():
 
+    @auth.requires_membership('despachador')
     def GET(area_id):
         """
         :return: last 10 `area`.`automatico` updates
@@ -95,7 +96,7 @@ def areas():
 @request.restful()
 def grupos():
 
-    # @auth.requires_membership('despachador')
+    @auth.requires_membership('despachador')
     def GET(*args, **vars):
         usuario = auth.user_id
         res = db.executesql('call grupos({})'.format(usuario))
@@ -132,6 +133,7 @@ def destinatarios():
 @request.restful()
 def sms():
 
+    @auth.requires_membership('despachador')
     def POST(*args, **vars):
         """
         $number = $_POST['number'];

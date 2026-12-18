@@ -5,6 +5,7 @@ __author__ = 'jorge.santiesteban'
 @request.restful()
 def zonas():
 
+    @Validate.admin
     def GET(id=None, **vars):
 
         if id:
