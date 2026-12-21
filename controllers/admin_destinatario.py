@@ -138,7 +138,7 @@ def destinatarios():
         return rest.updated(res.updated)
 
     @rest.require_admin
-    def POST(*args, **vars):
+    def POST(**vars):
         db.destinatario.correo.requires = IS_EMPTY_OR(IS_EMAIL())
         res = db.destinatario.validate_and_insert(**vars)
         if res.errors:
