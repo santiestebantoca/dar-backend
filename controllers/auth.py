@@ -122,9 +122,9 @@ def login_bare(username, password):
 
 @request.restful()
 def impersonate():
-    def POST(*args, **vars):
+    def POST(user_id=0):
         if can_impersonate():
-            auth.impersonate(request.args(0) or '0')
+            auth.impersonate(user_id)
         else:
             auth.impersonate('0')
         return response.json(user())
