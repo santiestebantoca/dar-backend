@@ -1,47 +1,82 @@
 # -*- coding: utf-8 -*-
 __author__ = 'jorge.santiesteban'
 
+from functools import wraps
+
+from applications.dar.modules import rest
+
 
 @request.restful()
 def zonas():
 
-    @Validate.admin
-    def GET(id=None, **vars):
-
+    @rest.require_admin
+    def GET(
+        id=None,
+        nombre=None,
+        descripcion=None,
+        area=None,
+        territorio=None,
+        **vars
+    ):
         if id:
-            def name(user):
-                if not user:
-                    return ''
-                return '{first_name} {last_name}'.format(**user).strip()
-                
-            res = db.zona(id).as_dict()
-            res['area'] = db.area(res['area_id'])
-            res['area']['territorio'] = db.territorio(res['area']['territorio_id']).nombre
-            res['created_by'] = name(db.auth_user(res['created_by']))
-            res['modified_by'] = name(db.auth_user(res['modified_by']))
-            return response.json(res)
-        else:
-            from gluon.storage import Storage
-            from applications.dar.modules.db.admin import zonas
-            return response.json(zonas(db, auth, Storage(vars)))
+            zona = db.zona(id)
+            if not zona:
+                return rest.json_error(404, 'No encontrado.')
+            zona.area = db.area(zona.area_id)
+            if zona.area:
+                territorio = db.territorio(zona.area.territorio_id)
+                zona.area.territorio = territorio.nombre if territorio else ''
+            zona.modified_by = zona.modified_by and db.usuario(zona.modified_by).name
+            return response.json(zona)
+        
+        fds = [
+            db.zona.id,
+            db.zona.nombre,
+            db.zona.descripcion
+        ]
+        args = dict(distinct=True, orderby=~db.zona.id)
+        q = db.zona.id > 0
+        if auth.has_membership('administrador_territorial'):
+            auth_user_areas = db(db.usuario_area.usuario_id == auth.user_id)._select(db.usuario_area.area_id)
+            q &= db.zona.area_id.belongs(auth_user_areas)
+        if nombre:
+            q &= db.zona.nombre.contains(nombre)
+        if descripcion:
+            q &= db.zona.descripcion.contains(descripcion)
+        if area:
+            q &= db.zona.area_id == area
+        elif territorio:
+            q &= db.zona.area_id == db.area.id
+            q &= db.area.territorio_id == territorio
+        page, limit, is_paginated = rest.parse_pagination(vars)
+        if is_paginated:
+            args.update(limitby=((page - 1) * limit, page * limit))
+        # return::
+        data = db(q).select(*fds, **args).as_list()        
+        total = db(q).count() if is_paginated else len(data)
+        return rest.list_response(data, total=total, page=page, limit=limit)       
 
-    @Validate.admin
+    @rest.require_admin
     @Validate.zona_in_scope
-    def DELETE(id, **vars):
+    def DELETE(id):
         res = db(db.zona.id == id).delete()
-        return response.json(res)
+        return rest.deleted(res)
 
-    @Validate.admin
+    @rest.require_admin
     @Validate.zona_in_scope
     def PUT(id, **vars):
         res = db(db.zona.id == id).validate_and_update(**vars)
-        return response.json(res)
+        if res.errors:
+            return rest.validation_error(res.errors)
+        return rest.updated(res.updated)
 
-    @Validate.admin
+    @rest.require_admin
     @Validate.area_in_scope
-    def POST(*args, **vars):
+    def POST(**vars):
         res = db.zona.validate_and_insert(**vars)
-        return response.json(res)
+        if res.errors:
+            return rest.validation_error(res.errors)
+        return rest.created(res.id)
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
@@ -53,40 +88,34 @@ class Validate:
 
     @staticmethod
     def admin(fn):
-        def run(*k, **kw):
-            # Check if login as user (auth_user)
-            if auth and auth.user and 'username' in auth.user \
-                and (auth.has_membership('administrador') or
-                     auth.has_membership('administrador_territorial')):
-                return fn(*k, **kw)
-            else:
-                raise HTTP(403, 'Forbidden.')
-
-        return run
+        return rest.require_admin(fn)
 
     @staticmethod
     def area_in_scope(fn):
+        @wraps(fn)
         def run(*k, **kw):
             if auth.has_membership('administrador_territorial'):
-                area_id = kw['area_id']
-                q = db.usuario_area.area_id == area_id
-                q &= db.usuario_area.usuario_id == auth.user_id
-                if not db(q).count():
-                    raise HTTP(403, 'Forbidden.')
+                area_id = kw.get('area_id')
+                if area_id is not None:
+                    q = db.usuario_area.area_id == area_id
+                    q &= db.usuario_area.usuario_id == auth.user_id
+                    if not db(q).count():
+                        return rest.json_error(403, 'Forbidden.')
             return fn(*k, **kw)
 
         return run
 
     @staticmethod
     def zona_in_scope(fn):
+        @wraps(fn)
         def run(*k, **kw):
             if auth.has_membership('administrador_territorial'):
-                id = k[0]
+                id = k[0] if k else kw.get('id')
                 q = db.usuario_area.area_id == db.zona.area_id
                 q &= db.zona.id == id
                 q &= db.usuario_area.usuario_id == auth.user_id
                 if not db(q).count():
-                    raise HTTP(403, 'Forbidden.')
+                    return rest.json_error(403, 'Forbidden.')
             return fn(*k, **kw)
 
         return run
