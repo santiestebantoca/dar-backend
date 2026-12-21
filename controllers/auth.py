@@ -1,18 +1,29 @@
 # -*- coding: utf-8 -*-
 __author__ = 'jorge.santiesteban'
 
+from applications.dar.modules import rest
+from applications.dar.modules.db.dto import to_bool, to_named_rows
+
 
 @request.restful()
 def login():
     def GET():
         return response.json(user())
 
-    def POST(**vars):
-        if vars['destinatario']:
-            login_bare_destinatario(vars['username'], vars['password'])
+    def POST(username, password, destinatario):
+        if auth.user:
+            log = auth.messages['logout_log']
+            origin = 'auth' if 'username' in auth.user else 'auth_dest'
+            auth.log_event(log, auth.user, origin=origin)
+            auth.logout_bare()
+        if destinatario:
+            login_bare_destinatario(username, password)
         else:
-            login_bare(vars['username'], vars['password'])
-        return response.json(user())
+            login_bare(username, password)
+        auth_user = user()
+        if not auth_user:
+            return rest.json_error(401, 'Credenciales no válidas.')
+        return response.json(auth_user)
 
     def DELETE():
         if auth.user:
@@ -59,6 +70,8 @@ def user():
 
 
 def login_bare_destinatario(username, password):
+    username = '' if username is None else str(username)
+    password = '' if password is None else str(password)
     if username.isnumeric() and password.isnumeric():
         user = db.destinatario(telefono=username)
         if user and request.is_local:
@@ -88,6 +101,11 @@ def login_bare(username, password):
         auth.log_event(auth.messages['login_log'], user)
         return user
 
+    if not username or password is None:
+        auth.log_event(
+            'Login failed with credentials %(username)s; %(password)s' %
+            dict(username=username, password=password))
+        return False
     user = db.auth_user(username=username)
     if user:
         if request.is_local:
@@ -120,14 +138,18 @@ def impersonate():
 
 @request.restful()
 def users():
-    @auth.requires_membership('administrador')
-    def GET(*args, **vars):
-        if 'name' in vars:
-            q = db.usuario.name.contains(vars['name'])
-            res = db(q).select(limitby=(0, 10))
-        else:
-            res = db(db.usuario).select()
-        return response.json(res)
+    @rest.require_membership('administrador')
+    def GET(name=None):
+        fds = [
+            db.usuario.id,
+            db.usuario.name,
+            db.usuario.username,
+        ]
+        q = db.usuario.id > 0
+        if name:
+            q &= db.usuario.name.contains(name)
+        data = db(q).select(*fds, limitby=(0, 10))
+        return rest.list_response(data)
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
