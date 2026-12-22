@@ -1,20 +1,43 @@
 # -*- coding: utf-8 -*-
 __author__ = 'jorge.santiesteban'
 
+from applications.dar.modules import rest
+
 
 @request.restful()
 def reportes():
     """
     Like in tp/reportes but filtering by 'atelefono'
     """
-    @auth.requires_login()
-    def GET(id=None, **vars):
-        if id:
-            pass
+    @rest.require_login
+    def GET(atelefono=None, **vars):
+        fds = [
+            db.tppendiente_area_despachado.id,
+            db.tppendiente_area_despachado.identificativo,
+            db.tppendiente_area_despachado.numero_telefonico,
+            db.tppendiente_area_despachado.modelo,
+            db.tppendiente_area_despachado.categoria,
+            db.tppendiente_area_despachado.cerradura,
+            db.tppendiente_area_despachado.codigos_de_alarma,
+            db.tppendiente_area_despachado.estados_pendientes,
+            db.tppendiente_area_despachado.tiempo,
+            db.tppendiente_area_despachado.direccion,
+            db.tppendiente_area_despachado.soporte,
+            db.tppendiente_area_despachado.fecha_averia_sigetp,
+        ]
+        args = dict(distinct=True, orderby=~db.tppendiente_area_despachado.id)
+        if atelefono:
+            q = db.tppendiente_area_despachado.atelefono == atelefono
         else:
-            from gluon.storage import Storage
-            from applications.dar.modules.db.buzon import reportes_tp
-            return response.json(reportes_tp(db, auth, Storage(vars)))
+            q = db.tppendiente_area_despachado.atelefono == auth.user.telefono
+        # q &= db.tppendiente_area_despachado.buzon_deshabilitado != True
+        page, limit, is_paginated = rest.parse_pagination(vars)
+        if is_paginated:
+            args.update(limitby=((page - 1) * limit, page * limit))
+        # return::
+        data = db(q).select(*fds, **args).as_list()        
+        total = db(q).count() if is_paginated else len(data)
+        return rest.list_response(data, total=total, page=page, limit=limit)
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
@@ -24,7 +47,7 @@ def reportes():
 
 @request.restful()
 def reporte():
-    @auth.requires_login()
+    @rest.require_login
     def GET(id=None, **vars):
         """
         If `id` doesn't exist it returns:: HTTP 400 Bad Request
@@ -41,7 +64,7 @@ def reporte():
             data = {}
         return response.json(data)
     
-    @auth.requires_login()
+    @rest.require_login
     def PUT(id=None, **vars):
         from urllib.request import urlopen, Request
         import ssl
@@ -61,7 +84,7 @@ def reporte():
 
 @request.restful()
 def options():
-    @auth.requires_login()
+    @rest.require_login
     def GET(id=None, **vars):
         """
         Remote API returns (json)::
@@ -72,7 +95,7 @@ def options():
                     ...,
                     estados: {..., type, label, choices: [...]}, // Show in `Pendiente` UI
                     mantenimiento: {..., type, label, choices: [...]}, // Show in `Mantenimiento` UI
-                    clave_trabajador: {..., choices: [
+                    clave_trabajador: {..., type, label, choices: [
                         {display_name: 'AH0001', value: '1529' },
                         ...
                         ]

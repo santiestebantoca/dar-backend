@@ -37,7 +37,7 @@ def reportes():
             q = db.wspendiente_central_despachado.atelefono == atelefono
         else:
             q = db.wspendiente_central_despachado.atelefono == auth.user.telefono
-        q &= db.wspendiente_central_despachado.buzon_deshabilitado != True
+        # q &= db.wspendiente_central_despachado.buzon_deshabilitado != True
         page, limit, is_paginated = rest.parse_pagination(vars)
         if is_paginated:
             args.update(limitby=((page - 1) * limit, page * limit))
