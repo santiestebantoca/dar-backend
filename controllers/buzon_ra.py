@@ -8,7 +8,10 @@ from applications.dar.modules import rest
 def reportes():
 
     @rest.require_login
-    def GET(atelefono=None, **vars):
+    def GET(
+        atelefono=auth.user.telefono,
+        **vars
+    ):
         fds = [
             db.wspendiente_central_despachado.folio,
             db.wspendiente_central_despachado.telefono,
@@ -33,10 +36,7 @@ def reportes():
             db.wspendiente_central_despachado.telfloca,
         ]
         args = dict(distinct=True, orderby=~db.wspendiente_central_despachado.folio)
-        if atelefono:
-            q = db.wspendiente_central_despachado.atelefono == atelefono
-        else:
-            q = db.wspendiente_central_despachado.atelefono == auth.user.telefono
+        q = db.wspendiente_central_despachado.atelefono == atelefono
         # q &= db.wspendiente_central_despachado.buzon_deshabilitado != True
         page, limit, is_paginated = rest.parse_pagination(vars)
         if is_paginated:

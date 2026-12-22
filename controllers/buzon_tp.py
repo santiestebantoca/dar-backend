@@ -10,7 +10,10 @@ def reportes():
     Like in tp/reportes but filtering by 'atelefono'
     """
     @rest.require_login
-    def GET(atelefono=None, **vars):
+    def GET(
+        atelefono=auth.user.telefono,
+        **vars
+    ):
         fds = [
             db.tppendiente_area_despachado.id,
             db.tppendiente_area_despachado.identificativo,
@@ -26,10 +29,7 @@ def reportes():
             db.tppendiente_area_despachado.fecha_averia_sigetp,
         ]
         args = dict(distinct=True, orderby=~db.tppendiente_area_despachado.id)
-        if atelefono:
-            q = db.tppendiente_area_despachado.atelefono == atelefono
-        else:
-            q = db.tppendiente_area_despachado.atelefono == auth.user.telefono
+        q = db.tppendiente_area_despachado.atelefono == atelefono
         # q &= db.tppendiente_area_despachado.buzon_deshabilitado != True
         page, limit, is_paginated = rest.parse_pagination(vars)
         if is_paginated:
