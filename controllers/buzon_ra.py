@@ -7,7 +7,7 @@ from applications.dar.modules import rest
 @request.restful()
 def reportes():
 
-    @rest.require_login
+    @rest.require_login_destinatario
     def GET(
         atelefono=auth.user.telefono,
         **vars
@@ -69,7 +69,7 @@ def cierre():
 
         ** On remote API error, the reponse is an large html 
     """
-    @rest.require_login
+    @rest.require_login_destinatario
     def POST(*args, **vars):
         from urllib.request import urlopen
         from urllib.parse import urlencode

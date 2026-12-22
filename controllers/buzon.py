@@ -7,7 +7,7 @@ from applications.dar.modules import rest
 @request.restful()
 def pending():
 
-    @rest.require_login
+    @rest.require_login_destinatario
     def GET(atelefono=auth.user.telefono):
         ra = db(
             (db.wspendiente_central_despachado.atelefono == atelefono) &
@@ -28,7 +28,7 @@ def pending():
 @request.restful()
 def asignaciones():
 
-    @rest.require_login
+    @rest.require_login_destinatario
     def GET(destinatario_id=auth.user.id):
         ra = db(db.asignacion_destinatario.destinatario_id == destinatario_id).select(
             db.asignacion_destinatario.territorio,
@@ -52,7 +52,7 @@ def asignaciones():
 @request.restful()
 def claves():
 
-    @rest.require_login
+    @rest.require_login_destinatario
     def GET():
         data = db(db.clave_cierre).select(
             db.clave_cierre.id,
@@ -71,7 +71,7 @@ def claves():
 @request.restful()
 def materiales():
 
-    @rest.require_login
+    @rest.require_login_destinatario
     def GET():
         data = db(db.material).select()
         return response.json(data)

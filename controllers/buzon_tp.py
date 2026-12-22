@@ -9,7 +9,7 @@ def reportes():
     """
     Like in tp/reportes but filtering by 'atelefono'
     """
-    @rest.require_login
+    @rest.require_login_destinatario
     def GET(
         atelefono=auth.user.telefono,
         **vars
@@ -47,7 +47,7 @@ def reportes():
 
 @request.restful()
 def reporte():
-    @rest.require_login
+    @rest.require_login_destinatario
     def GET(id=None, **vars):
         """
         If `id` doesn't exist it returns:: HTTP 400 Bad Request
@@ -64,7 +64,7 @@ def reporte():
             data = {}
         return response.json(data)
     
-    @rest.require_login
+    @rest.require_login_destinatario
     def PUT(id=None, **vars):
         from urllib.request import urlopen, Request
         import ssl
@@ -84,7 +84,7 @@ def reporte():
 
 @request.restful()
 def options():
-    @rest.require_login
+    @rest.require_login_destinatario
     def GET(id=None, **vars):
         """
         Remote API returns (json)::
