@@ -1,13 +1,15 @@
 # -*- coding: utf-8 -*-
 __author__ = 'jorge.santiesteban'
 
+from applications.dar.modules import rest
+from applications.dar.modules.db.dto import to_named_rows
+
 
 @request.restful()
 def pending():
 
-    @auth.requires_login()
-    def GET(*args, **vars):
-        atelefono = vars.get('atelefono', auth.user.telefono)
+    @rest.require_login
+    def GET(atelefono=auth.user.telefono):
         ra = db(
             (db.wspendiente_central_despachado.atelefono == atelefono) &
             (db.wspendiente_central_despachado.buzon_deshabilitado != True)
@@ -27,9 +29,8 @@ def pending():
 @request.restful()
 def asignaciones():
 
-    @auth.requires_login()
-    def GET(*args, **vars):
-        destinatario_id = vars.get('destinatario_id', auth.user.id)
+    @rest.require_login
+    def GET(destinatario_id=auth.user.id):
         ra = db(db.asignacion_destinatario.destinatario_id == destinatario_id).select(
             db.asignacion_destinatario.territorio,
             db.asignacion_destinatario.area,
@@ -52,10 +53,15 @@ def asignaciones():
 @request.restful()
 def claves():
 
-    @auth.requires_login()
-    def GET(*args, **vars):
-        res = db.executesql(db(db.clave_cierre)._select())
-        return response.json(res)
+    @rest.require_login
+    def GET():
+        data = db(db.clave_cierre).select(
+            db.clave_cierre.id,
+            db.clave_cierre.clave,
+            db.clave_cierre.tipo_clave,
+            db.clave_cierre.descripcion,
+        )
+        return rest.list_response(data)
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
@@ -66,10 +72,10 @@ def claves():
 @request.restful()
 def materiales():
 
-    @auth.requires_login()
-    def GET(*args, **vars):
-        res = db(db.material).select()
-        return response.json(res)
+    @rest.require_login
+    def GET():
+        data = db(db.material).select()
+        return response.json(data)
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
