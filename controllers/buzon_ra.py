@@ -9,9 +9,10 @@ def reportes():
 
     @rest.require_login_destinatario
     def GET(
-        atelefono=auth.user.telefono,
+        atelefono=None,
         **vars
     ):
+        _atelefono = atelefono or auth.user.telefono
         fds = [
             db.wspendiente_central_despachado.folio,
             db.wspendiente_central_despachado.telefono,
@@ -36,7 +37,7 @@ def reportes():
             db.wspendiente_central_despachado.telfloca,
         ]
         args = dict(distinct=True, orderby=~db.wspendiente_central_despachado.folio)
-        q = db.wspendiente_central_despachado.atelefono == atelefono
+        q = db.wspendiente_central_despachado.atelefono == _atelefono
         # q &= db.wspendiente_central_despachado.buzon_deshabilitado != True
         page, limit, is_paginated = rest.parse_pagination(vars)
         if is_paginated:
