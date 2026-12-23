@@ -127,7 +127,8 @@ def require_login(fn):
     """Exige sesión (usuario) y responde 401 JSON."""
     @wraps(fn)
     def wrapper(*args, **kwargs):
-        if not (_auth().user and _auth().user.username):
+        user = _auth().user
+        if not user or not user.username:
             return json_error(401, 'Not authorized')
         return fn(*args, **kwargs)
     return wrapper
@@ -137,7 +138,8 @@ def require_login_destinatario(fn):
     """Exige sesión (destinatario) y responde 401 JSON."""
     @wraps(fn)
     def wrapper(*args, **kwargs):
-        if not (_auth().user and _auth().user.destinatario):
+        user = _auth().user
+        if not user or not user.destinatario:
             return json_error(401, 'Not authorized')
         return fn(*args, **kwargs)
     return wrapper
