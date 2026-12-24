@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 __author__ = 'jorge.santiesteban'
 
+from applications.dar.modules import rest
+from applications.dar.modules.db.dto import to_named_rows
+
 
 """
 DAR Model:
@@ -60,9 +63,10 @@ x zona/
 
 @request.restful()
 def zonas():
-    @auth.requires_membership('despachador')
-    def GET(*args, **vars):
-        return response.json(db(db.zona.area_id == vars['area_id']).select())
+    @rest.require_membership('despachador')
+    def GET(area_id=None):
+        data = db(db.zona.area_id == area_id).select(db.zona.id, db.zona.nombre, db.zona.descripcion, db.zona.area_id)
+        return rest.list_response(data)
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
@@ -72,9 +76,11 @@ def zonas():
 
 @request.restful()
 def centrales():
-    @auth.requires_membership('despachador')
-    def GET(*args, **vars):
-        return response.json(db(db.central.area_id == vars['area_id']).select())
+    @rest.require_membership('despachador')
+    def GET(area_id=None):
+        rows = db(db.central.area_id ==area_id).select()
+        data = to_named_rows(rows)
+        return rest.list_response(data)
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
@@ -85,29 +91,27 @@ def centrales():
 @request.restful()
 def asignaciones():
 
-    @auth.requires_membership('despachador')
-    def GET(*args, **vars):
-        area = vars['area_id']
+    @rest.require_membership('despachador')
+    def GET(area_id=None):
         usuario = auth.user_id
-        res = db.executesql('call asignaciones({}, {})'.format(area, usuario))
-        return response.json(res)
+        rows = db.executesql('call asignaciones({}, {})'.format(area_id, usuario))
+        data = to_named_rows(rows, [
+            'id', 'destinatario_id', 'zona_id', 'central_id', 'region_id',
+            'comienza', 'created_by'])
+        return rest.list_response(data)
 
-    @auth.requires_membership('despachador')
-    def POST(*args, **vars):
-        destinatario = request.vars.destinatario_id
-        zona = request.vars.zona_id or 'NULL'
-        central = request.vars.central_id or 'NULL'
-        region = request.vars.region_id or 'NULL'
+    @rest.require_membership('despachador')
+    def POST(destinatario_id=None, zona_id=None, central_id=None, region_id=None):
         create_by = auth.user_id
         res = db.executesql('call asignar({}, {}, {}, {}, {})'.format(
-            destinatario, zona, central, region, create_by))[0][0]
-        return response.json({'errors': {}, 'id': res})
+            destinatario_id, zona_id, central_id, region_id, create_by))[0][0]
+        return rest.created(res)
 
-    @auth.requires_membership('despachador')
-    def DELETE(id, **vars):
+    @rest.require_membership('despachador')
+    def DELETE(id):
         db.executesql(
             'call terminar_asignacion({},{})'.format(id, auth.user_id))
-        return response.json({'updated': 1, 'errors': {}})
+        return rest.updated(1)
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
@@ -117,14 +121,63 @@ def asignaciones():
 
 @request.restful()
 def reportes():
-    @auth.requires_membership('despachador')
-    def GET(id=None, **vars):
-        if id:
-            pass
-        else:
-            from gluon.storage import Storage
-            from applications.dar.modules.db.despachador import reportes_ra
-            return response.json(reportes_ra(db, auth, Storage(vars)))
+    @rest.require_membership('despachador')
+    def GET(area_id=None, **vars):
+        from applications.dar.modules.db.despachador import (
+            apply_search,
+            apply_dispatched,
+            orderby_query,
+            RA_SEARCH_FIELDS,
+            RA_ORDER_FIELDS
+        )
+        
+        fds = [
+            db.wspendiente_central.folio,
+            db.wspendiente_central.telefono,
+            db.wspendiente_central.nombre,
+            db.wspendiente_central.direccion,
+            db.wspendiente_central.cl,
+            db.wspendiente_central.cableP,
+            db.wspendiente_central.parP,
+            db.wspendiente_central.terminalP,
+            db.wspendiente_central.direcciontP,
+            db.wspendiente_central.cableS,
+            db.wspendiente_central.parS,
+            db.wspendiente_central.terminalS,
+            db.wspendiente_central.direcciontS,
+            db.wspendiente_central.inicio,
+            db.wspendiente_central.fin,
+            db.wspendiente_central.problema,
+            db.wspendiente_central.prueba,
+            db.wspendiente_central.grupo,
+            db.wspendiente_central.demorat,
+            db.wspendiente_central.observacion,
+            db.wspendiente_central.telfloca,
+            db.wspendiente_central.nombpta,
+            db.wspendiente_central.iddt,
+            db.wspendiente_central.zona,
+            db.wspendiente_central.clave,
+            db.wspendiente_central.tiposerv,
+            db.wspendiente_central.despachado,
+            db.wspendiente_central.equipo,
+            db.wspendiente_central.categcli
+        ]
+        area_q = db.wspendiente_central.area_id == area_id
+        q = apply_search(area_q, db.wspendiente_central, RA_SEARCH_FIELDS, vars)
+        q = apply_dispatched(q, db.wspendiente_central, vars)
+        args = dict(
+            distinct=True,
+            orderby=orderby_query(
+                db.wspendiente_central, RA_ORDER_FIELDS, 'folio', vars, ['folio', 'iddt'], 'desc'
+            )
+        )
+        page, limit, is_paginated = rest.parse_pagination(vars)
+        if is_paginated:
+            args.update(limitby=((page - 1) * limit, page * limit))
+        # return::
+        data = db(q).select(*fds, **args).as_list()       
+        total = db(q).count() if is_paginated else len(data)
+        return rest.list_response(data, total=total, page=page, limit=limit)
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
@@ -134,16 +187,16 @@ def reportes():
 
 @request.restful()
 def despachado():
-    @auth.requires_membership('despachador')
-    def GET(*args, **vars):
+    @rest.require_membership('despachador')
+    def GET(folio=None, iddt=None, grupo=None):
         """
         (folio, iddt, grupo)
         returns:: telefono, anombre, despachador, enfecha, buzon_desahabilitado
         """
         rows = db(
-            (db.despachado.folio == vars['folio'])
-            & (db.despachado.iddt == vars['iddt'])
-            & (db.despachado.grupo == vars['grupo'])
+            (db.despachado.folio == folio)
+            & (db.despachado.iddt == iddt)
+            & (db.despachado.grupo == grupo)
         ).select(
             db.despachado.telefono,
             db.despachado.anombre,
@@ -173,17 +226,17 @@ def despachado():
                     res[row.telefono]['days'] = row.days
         return response.json(list(res.values()))
 
-    @auth.requires_membership('despachador')
-    def PUT(*args, **vars):
+    @rest.require_membership('despachador')
+    def PUT(folio=None, iddt=None, telefono=None):
         res = db(
-            (db.despachado.folio == vars['folio'])
-            & (db.despachado.iddt == vars['iddt'])
-            & (db.despachado.telefono == vars['telefono'])
+            (db.despachado.folio == folio)
+            & (db.despachado.iddt == iddt)
+            & (db.despachado.telefono == telefono)
         ).update(buzon_deshabilitado=True)
-        return response.json(res)
+        return rest.updated(res)
 
-    @auth.requires_membership('despachador')
-    def POST(*args, **vars):
+    @rest.require_membership('despachador')
+    def POST(**vars):
         """
         This function uses the API "http://10.30.12.8/api/despachar.php"
         (API url configuration in appconfig.ini)
@@ -219,10 +272,33 @@ def despachado():
 
 @request.restful()
 def ordenes():
-    @auth.requires_membership('despachador')
-    def GET(*args, **vars):
-        res = db(db.wsordeneserv_central.area_id == vars['area_id']).select()
-        return response.json(res)
+    @rest.require_membership('despachador')
+    def GET(area_id=None, **vars):
+        from applications.dar.modules.db.despachador import (
+            apply_search,
+            apply_dispatched,
+            orderby_query,
+            OS_SEARCH_FIELDS,
+            OS_ORDER_FIELDS
+        )
+
+        fds = [db.wsordeneserv_central.ALL]
+        area_q = db.wsordeneserv_central.area_id == area_id
+        q = apply_search(area_q, db.wsordeneserv_central, OS_SEARCH_FIELDS, vars)
+        q = apply_dispatched(q, db.wsordeneserv_central, vars)
+        args = dict(
+            distinct=True,
+            orderby=orderby_query(
+                db.wsordeneserv_central, OS_ORDER_FIELDS, 'orden', vars, ['orden'], 'desc'
+            )
+        )
+        page, limit, is_paginated = rest.parse_pagination(vars)
+        if is_paginated:
+            args.update(limitby=((page - 1) * limit, page * limit))
+        # return::
+        data = db(q).select(*fds, **args).as_list()        
+        total = db(q).count() if is_paginated else len(data)
+        return rest.list_response(data, total=total, page=page, limit=limit)
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
@@ -233,15 +309,15 @@ def ordenes():
 @request.restful()
 def despachado_os():
 
-    @auth.requires_membership('despachador')
-    def GET(*args, **vars):
+    @rest.require_membership('despachador')
+    def GET(idorden=None, idregion=None):
         """
         (idorden, idregion)
         returns:: telefono, anombre, despachador, enfecha, buzon_desahabilitado
         """
         rows = db(
-            (db.despachado_os.idorden == vars['idorden'])
-            & (db.despachado_os.idregion == vars['idregion'])
+            (db.despachado_os.idorden == idorden)
+            & (db.despachado_os.idregion == idregion)
         ).select(
             db.despachado_os.telefono,
             db.despachado_os.anombre,
@@ -271,17 +347,17 @@ def despachado_os():
                     res[row.telefono]['days'] = row.days
         return response.json(list(res.values()))
 
-    @auth.requires_membership('despachador')
-    def PUT(*args, **vars):
+    @rest.require_membership('despachador')
+    def PUT(idorden=None, idregion=None, telefono=None):
         res = db(
-            (db.despachado_os.idorden == vars['idorden'])
-            & (db.despachado_os.idregion == vars['idregion'])
-            & (db.despachado_os.telefono == vars['telefono'])
+            (db.despachado_os.idorden == idorden)
+            & (db.despachado_os.idregion == idregion)
+            & (db.despachado_os.telefono == telefono)
         ).update(buzon_deshabilitado=True)
-        return response.json(res)
+        return rest.updated(res)
 
-    @auth.requires_membership('despachador')
-    def POST(*args, **vars):
+    @rest.require_membership('despachador')
+    def POST(**vars):
         """
         This function uses the API "http://10.30.12.8/api/despachar_os.php"
         (API url configuration in appconfig.ini)
