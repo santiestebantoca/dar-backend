@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 __author__ = 'jorge.santiesteban'
 
+from applications.dar.modules import rest
+from applications.dar.modules.db.dto import to_named_rows
+
 
 @request.restful()
 def database():
-    @auth.requires_membership('administrador')
-    def GET():
-        t = request.args(0) or ['asignacion', 'pendiente', 'profile']
+    @rest.require_membership('administrador')
+    def GET(t=['asignacion', 'pendiente', 'profile']):
         d = {}
         if 'asignacion' in t:
             d.update(
@@ -33,8 +35,9 @@ def database():
                 ))
         return response.json(d)
 
-    @auth.requires_membership('administrador')
+    @rest.require_membership('administrador')
     def DELETE(table, **vars):
+        res = 0
         if table == 'asignacion':
             res = db(db.asignacion.termina != None).delete()
         if table == 'pendiente':
@@ -45,7 +48,7 @@ def database():
             cero = dict(hour=0, minute=0, second=0, microsecond=0)
             semana = (request.now - timedelta(days=7)).replace(**cero)
             res = db(db.profile.ejecutado < semana).delete()
-        return response.json(res)
+        return rest.deleted(res)
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
@@ -55,38 +58,45 @@ def database():
 
 @request.restful()
 def scripts():
-    @auth.requires_membership('administrador')
-    def GET(*args, **vars):
+    @rest.require_membership('administrador')
+    def GET(periodo=1):
         from datetime import timedelta
         cero = dict(hour=0, minute=0, second=0, microsecond=0)
-        # pendientes.php
-        res = {}
-        query = db.profile.proceso == 'pendientes'
-        if request.vars.periodo == '1':
+
+        # Whitelist: periodo viene del query string
+        periodo = str(periodo)
+        if periodo not in ('1', '2', '3'):
+            periodo = '1'
+
+        # --- agregados: una sola fila, se queda en DAL ---
+        query = db.profile.proceso.startswith('pendientes')
+        if periodo == '1':
             query &= db.profile.ejecutado >= request.now.replace(**cero)
-        elif request.vars.periodo == '2':
+        elif periodo == '2':
             query &= db.profile.ejecutado >= (
                 request.now - timedelta(days=1)).replace(**cero)
             query &= db.profile.ejecutado < request.now.replace(**cero)
-        elif request.vars.periodo == '3':
+        elif periodo == '3':
             query &= db.profile.ejecutado >= (
                 request.now - timedelta(days=7)).replace(**cero)
-            # query &= db.profile.ejecutado < request.now.replace(**cero)
-        p, m = db.profile.tiempo.avg(), db.profile.tiempo.max()
-        row = db(query).select(p, m).first()
-        res['promedio'], res['maximo'] = row[p], row[m]
-        rows = db(query).select(db.profile.ALL, orderby=db.profile.ejecutado)
-        res['len_rows'] = len(rows)
-        res['data'] = dict(
-            labels=[row.ejecutado.strftime('%d %H:%M') for row in rows],
-            datasets=[dict(
-                # label='entrada',
-                # fill=0,
-                borderColor='#6b885a',
-                data=[int(row.tiempo) for row in rows]
-            )]
+
+        promedio, maximo = db.profile.tiempo.avg(), db.profile.tiempo.max()
+        first_row = db(query).select(promedio, maximo).first()
+
+        # --- serie: SP ---
+        rows = db.executesql(
+            "CALL dashboard_pendientes_series(%s)" % int(periodo)
         )
-        return response.json(res)
+        serie = [
+            {"time": r[0], "promedio": int(r[1]) if r[1] is not None else 0}
+            for r in rows
+        ]
+
+        return response.json({
+            "promedio": first_row(promedio),
+            "maximo":   first_row(maximo),
+            "serie":    serie,
+        })
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
@@ -96,21 +106,25 @@ def scripts():
 
 @request.restful()
 def sms():
-    @auth.requires_membership('administrador')
-    def GET(*args, **vars):
-        from datetime import timedelta
+    @rest.require_membership('administrador')
+    def GET(periodo=1):
+        if periodo not in ('1', '2', '3'):
+            periodo = '1'
+
         smsgw = DAL(myconf.get('db.smsgw_uri'))
-        rows = smsgw.executesql('call outbox_profile(%s)' % vars['periodo'])
-        labels, data, total = [], [], 0
-        for row in rows:
-            labels.append(row[0][8:])
-            data.append(row[1])
-            total += row[1]
-        datasets = [dict(borderColor='#6b885a', data=data)]
-        res = dict(
-            data=dict(labels=labels, datasets=datasets),
-            total=total)
-        return response.json(res)
+        rows = smsgw.executesql('call dashboard_sms_series(%s)' % periodo)
+
+        serie = []
+        total = 0
+        for time_str, cantidad in rows:
+            cantidad = int(cantidad)
+            serie.append({"time": time_str, "cantidad": cantidad})
+            total += cantidad
+
+        return response.json({
+            "total": total,
+            "serie": serie,
+        })
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
