@@ -41,6 +41,25 @@ RA_ORDER_FIELDS = {
     'grupo': 'grupo',
 }
 
+OS_SEARCH_FIELDS = {
+    'categcli': 'categcli',
+    'tiposerv': 'tiposerv',
+    'servicio': 'servicio',
+    'orden': 'orden',
+    'oficina': 'oficina',
+    'movimiento': 'movimiento',
+    'estado': 'estado',
+}
+
+OS_ORDER_FIELDS = {
+    'fechaor': 'fechaor',
+    'orden': 'orden',
+    'oficina': 'oficina',
+    'servicio': 'servicio',
+    'clavemov': 'clavemov',
+    'estado': 'estado',
+}
+
 TP_SEARCH_FIELDS = {
     'numero': 'numero_telefonico',
     'numero_telefonico': 'numero_telefonico',
