@@ -7,19 +7,19 @@ def despachado_tp():
     """
     This API is used by Malagón
     """
-    def GET(*args, **vars):
+    def GET(desde=None, hasta=None, averia_id=None):
         """
         'desde' & 'hasta', represent a date in the format YYYY-MM-DD (HTML date format)
         """
-        if ('desde' in vars) or ('hasta' in vars):
+        if desde or hasta:
             from datetime import datetime, timedelta
         q = db.despachado_tp.id > 0
-        if 'averia_id' in vars:
-            q &= db.despachado_tp.averia_id == vars['averia_id']
-        if 'desde' in vars:
-            q &= db.despachado_tp.enfecha > vars['desde']
-        if 'hasta' in vars:
-            hasta = datetime.strptime(vars['hasta'], '%Y-%m-%d') + timedelta(days=1)
+        if averia_id:
+            q &= db.despachado_tp.averia_id == averia_id
+        if desde:
+            q &= db.despachado_tp.enfecha > desde
+        if hasta:
+            hasta = datetime.strptime(hasta, '%Y-%m-%d') + timedelta(days=1)
             q &= db.despachado_tp.enfecha < hasta
         return response.json(db(q).select())
 
@@ -34,7 +34,7 @@ def pendiente_tp():
     """
     This API is used by Malagón
     """
-    def GET(*args, **vars):
+    def GET():
 
         sql = """
           SELECT
