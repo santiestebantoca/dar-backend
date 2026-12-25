@@ -112,7 +112,7 @@ def sms():
             periodo = '1'
 
         smsgw = DAL(myconf.get('db.smsgw_uri'))
-        rows = smsgw.executesql('call dashboard_sms_series(%s)' % periodo)
+        rows = smsgw.executesql('call dashboard_outbox_series(%s)' % periodo)
 
         serie = []
         total = 0
