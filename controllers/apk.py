@@ -5,7 +5,7 @@ __author__ = "jorge.santiesteban"
 @request.restful()
 def index():
 
-    def GET(*args, **vars):
+    def GET():
         from os import path
         
         file = '/var/www/html/consultas/VERSION'
