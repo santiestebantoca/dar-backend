@@ -1,6 +1,11 @@
 # -*- coding: utf-8 -*-
 __author__ = 'jorge.santiesteban'
 
+from functools import wraps
+
+from applications.dar.modules import rest
+from applications.dar.modules.db.dto import to_named_rows
+
 
 """
 DAR Model:
@@ -31,20 +36,27 @@ usuario_grupo: PK (id), FK (auth_user, grupo)  // user membership 'despachador'
 -> usuario_grupo  // select by 'user', valid 'grupo' for 'destinatario'
 """
 
+AREA_FIELDS = [
+    'id',
+    'nombre',
+    'automatico',
+    'territorio_id',
+    'territorio_nombre',
+    'territorio_orden',
+]
+
 
 @request.restful()
 def area_automatico_log():
 
-    @auth.requires_membership('despachador')
+    @rest.require_membership('despachador')
     def GET(area_id):
         """
         :return: last 10 `area`.`automatico` updates
         """
-        ds = db(db.area_automatico_log_view.area_id == area_id)
-        return response.json(ds.select(
-            orderby=~db.area_automatico_log_view.id,
-            limitby=(0, 10),
-        ))
+        args = dict(orderby=~db.area_automatico_log_view.id, limitby=(0, 10))
+        data = db(db.area_automatico_log_view.area_id == area_id).select(**args)
+        return rest.list_response(data)
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
@@ -55,37 +67,37 @@ def area_automatico_log():
 @request.restful()
 def areas():
 
-    @auth.requires_membership('despachador')
+    @rest.require_membership('despachador')
     def GET(id=None):
         """
         :return: areas related to the authenticated user
         """
         if id:
-            res = db(db.area_usuario.id == id).select()
+            data = db(db.area_usuario.id == id).select()
         else:
             fds = [
-                db.area_usuario.id,
+                db.area_usuario.id,  # `area`.`id`
                 db.area_usuario.nombre,
                 db.area_usuario.automatico,
                 db.area_usuario.territorio_id,
                 db.area_usuario.territorio_nombre,
                 db.area_usuario.territorio_orden,
-                # db.area_usuario.usuario_id,
             ]
-            res = db.executesql(db(db.area_usuario.usuario_id == auth.user_id)._select(*fds))
-        return response.json(res)
+            data = db(db.area_usuario.usuario_id == auth.user_id).select(*fds)
+        return rest.list_response(data)
 
-    @auth.requires_membership('despachador')
+    @rest.require_membership('despachador')
     @Validate.area_in_scope
     def PUT(id, **vars):
         res = db(db.area.id == id).validate_and_update(**vars)
-        if res:
-            db.area_automatico_log.insert(
-                area_id=id,
-                user_id=auth.user_id,
-                automatico=vars['automatico']
-            )
-        return response.json(res)
+        if res.errors:
+            return rest.validation_error(res.errors)
+        db.area_automatico_log.insert(
+            area_id=id,
+            user_id=auth.user_id,
+            automatico=vars.get('automatico')
+        )
+        return rest.updated(res.updated)
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
@@ -96,11 +108,12 @@ def areas():
 @request.restful()
 def grupos():
 
-    @auth.requires_membership('despachador')
-    def GET(*args, **vars):
+    @rest.require_membership('despachador')
+    def GET():
         usuario = auth.user_id
-        res = db.executesql('call grupos({})'.format(usuario))
-        return response.json(res)
+        rows = db.executesql('call grupos({})'.format(usuario))
+        data = to_named_rows(rows, ['nombre', 'descripcion'])
+        return rest.list_response(data)
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
@@ -111,18 +124,22 @@ def grupos():
 @request.restful()
 def destinatarios():
 
-    @auth.requires_membership('despachador')
-    def GET(*args, **vars):
-        area = vars['area_id']
+    @rest.require_membership('despachador')
+    def GET(area_id=None):
         usuario = auth.user_id
-        res = db.executesql('call destinatarios({}, {})'.format(area, usuario))
-        return response.json(res)
+        rows = db.executesql('call destinatarios({}, {})'.format(area_id, usuario))
+        data = to_named_rows(
+            rows, ['id', 'nombre', 'telefono', 'activo', 'grupos'],
+            bool_fields=['activo'])
+        return rest.list_response(data)
 
-    @auth.requires_membership('despachador')
+    @rest.require_membership('despachador')
     @Validate.destinatario_in_scope
     def PUT(id, **vars):
         res = db(db.destinatario.id == id).validate_and_update(**vars)
-        return response.json(res)
+        if res.errors:
+            return rest.validation_error(res.errors)
+        return rest.updated(res.updated)
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
@@ -133,7 +150,7 @@ def destinatarios():
 @request.restful()
 def sms():
 
-    @auth.requires_membership('despachador')
+    @rest.require_membership('despachador')
     def POST(*args, **vars):
         """
         $number = $_POST['number'];
@@ -160,26 +177,28 @@ class Validate:
 
     @staticmethod
     def area_in_scope(fn):
+        @wraps(fn)
         def run(*k, **kw):
-            area_id = k[0]
+            area_id = k[0] if k else kw.get('id')
             q = db.usuario_area.usuario_id == auth.user_id
             q &= db.usuario_area.area_id == area_id
             if db(q).isempty():
-                raise HTTP(403, 'Forbidden.')
+                return rest.json_error(403, 'Forbidden.')
             return fn(*k, **kw)
 
         return run
 
     @staticmethod
     def destinatario_in_scope(fn):
+        @wraps(fn)
         def run(*k, **kw):
             q = db.usuario_area.usuario_id == auth.user_id
             auth_user_areas = db(q)._select(db.usuario_area.area_id)
-            destinatario_id = k[0]
+            destinatario_id = k[0] if k else kw.get('id')
             q = db.destinatario_area.destinatario_id == destinatario_id
             q &= db.destinatario_area.area_id.belongs(auth_user_areas)
             if db(q).isempty():
-                raise HTTP(403, 'Forbidden.')
+                return rest.json_error(403, 'Forbidden.')
             return fn(*k, **kw)
 
         return run
