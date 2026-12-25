@@ -2,7 +2,6 @@
 __author__ = 'jorge.santiesteban'
 
 from applications.dar.modules import rest
-from applications.dar.modules.db.dto import to_named_rows
 
 
 @request.restful()
