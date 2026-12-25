@@ -1,8 +1,6 @@
 # -*- coding: utf-8 -*-
 __author__ = 'jorge.santiesteban'
 
-from applications.dar.modules import rest
-
 
 RA_SEARCH_FIELDS = {
     'categcli': 'categcli',
