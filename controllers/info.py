@@ -6,7 +6,7 @@ from applications.dar.modules import rest
 @request.restful()
 def index():
 
-    def GET(*args, **vars):
+    def GET():
         data = db(db.info.id > 0).select(db.info.html)
         return rest.list_response(data)
 
