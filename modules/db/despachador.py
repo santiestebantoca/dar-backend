@@ -45,7 +45,7 @@ OS_SEARCH_FIELDS = {
     'servicio': 'servicio',
     'orden': 'orden',
     'oficina': 'oficina',
-    'movimiento': 'movimiento',
+    'movimiento': 'clavemov',
     'estado': 'estado',
 }
 
