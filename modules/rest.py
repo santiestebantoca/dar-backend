@@ -128,7 +128,7 @@ def require_login(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
         user = _auth().user
-        if not user or not user.username:
+        if not user or 'username' not in user or not user.username:
             return json_error(401, 'Not authorized')
         return fn(*args, **kwargs)
     return wrapper
@@ -139,7 +139,9 @@ def require_login_destinatario(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
         user = _auth().user
-        if not user or not user.destinatario:
+        # El usuario de sesión de destinatario es un Row de `destinatario`,
+        # sin campo `username`; los usuarios de `auth_user` sí lo tienen.
+        if not user or 'username' in user:
             return json_error(401, 'Not authorized')
         return fn(*args, **kwargs)
     return wrapper
