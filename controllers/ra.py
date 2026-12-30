@@ -101,7 +101,9 @@ def asignaciones():
         return rest.list_response(data)
 
     @rest.require_membership('despachador')
-    def POST(destinatario_id=None, zona_id=None, central_id=None, region_id=None):
+    def POST(destinatario_id=None, zona_id='NULL', central_id='NULL', region_id='NULL'):
+        if not destinatario_id:
+            return rest.validation_error(dict(destinatario_id='No puede estar vac├¡o.'))
         create_by = auth.user_id
         res = db.executesql('call asignar({}, {}, {}, {}, {})'.format(
             destinatario_id, zona_id, central_id, region_id, create_by))[0][0]
