@@ -103,7 +103,7 @@ def asignaciones():
     @rest.require_membership('despachador')
     def POST(destinatario_id=None, zona_id='NULL', central_id='NULL', region_id='NULL'):
         if not destinatario_id:
-            return rest.validation_error(dict(destinatario_id='No puede estar vac├¡o.'))
+            return rest.validation_error(dict(destinatario_id='No puede estar vacío.'))
         create_by = auth.user_id
         res = db.executesql('call asignar({}, {}, {}, {}, {})'.format(
             destinatario_id, zona_id, central_id, region_id, create_by))[0][0]
@@ -126,60 +126,44 @@ def reportes():
     @rest.require_membership('despachador')
     def GET(area_id=None, **vars):
         from applications.dar.modules.db.despachador import (
-            apply_search,
-            apply_dispatched,
-            orderby_query,
-            RA_SEARCH_FIELDS,
-            RA_ORDER_FIELDS
+            ra_reportes_query,
+            ra_reportes_total_query,
         )
-        
-        fds = [
-            db.wspendiente_central.folio,
-            db.wspendiente_central.telefono,
-            db.wspendiente_central.nombre,
-            db.wspendiente_central.direccion,
-            db.wspendiente_central.cl,
-            db.wspendiente_central.cableP,
-            db.wspendiente_central.parP,
-            db.wspendiente_central.terminalP,
-            db.wspendiente_central.direcciontP,
-            db.wspendiente_central.cableS,
-            db.wspendiente_central.parS,
-            db.wspendiente_central.terminalS,
-            db.wspendiente_central.direcciontS,
-            db.wspendiente_central.inicio,
-            db.wspendiente_central.fin,
-            db.wspendiente_central.problema,
-            db.wspendiente_central.prueba,
-            db.wspendiente_central.grupo,
-            db.wspendiente_central.demorat,
-            db.wspendiente_central.observacion,
-            db.wspendiente_central.telfloca,
-            db.wspendiente_central.nombpta,
-            db.wspendiente_central.iddt,
-            db.wspendiente_central.zona,
-            db.wspendiente_central.clave,
-            db.wspendiente_central.tiposerv,
-            db.wspendiente_central.despachado,
-            db.wspendiente_central.equipo,
-            db.wspendiente_central.categcli
-        ]
-        area_q = db.wspendiente_central.area_id == area_id
-        q = apply_search(area_q, db.wspendiente_central, RA_SEARCH_FIELDS, vars)
-        q = apply_dispatched(q, db.wspendiente_central, vars)
-        args = dict(
-            distinct=True,
-            orderby=orderby_query(
-                db.wspendiente_central, RA_ORDER_FIELDS, 'folio', vars, ['folio', 'iddt'], 'desc'
-            )
-        )
+
         page, limit, is_paginated = rest.parse_pagination(vars)
+        limit_by = limit if is_paginated else None
+        offset = (page - 1) * limit if is_paginated else None
+        sql, params = ra_reportes_query(area_id, vars, limit=limit_by, offset=offset)
+        data = db.executesql(sql, params, as_dict=True)
         if is_paginated:
-            args.update(limitby=((page - 1) * limit, page * limit))
-        # return::
-        data = db(q).select(*fds, **args).as_list()       
-        total = db(q).count() if is_paginated else len(data)
+            total_sql, total_params = ra_reportes_total_query(area_id, vars)
+            total = int(db.executesql(total_sql, total_params)[0][0])
+        else:
+            total = len(data)
         return rest.list_response(data, total=total, page=page, limit=limit)
+
+    def OPTIONS(*args, **vars):
+        raise HTTP(200, **headers)
+
+    return locals()
+
+
+@request.restful()
+def reportes_contadores():
+    @rest.require_membership('despachador')
+    def GET(area_id=None):
+        from applications.dar.modules.db.despachador import ra_reportes_total_query
+
+        total_sql, total_params = ra_reportes_total_query(area_id, {})
+        total = int(db.executesql(total_sql, total_params)[0][0])
+        pending_sql, pending_params = ra_reportes_total_query(
+            area_id, dict(dispatched=0))
+        no_despachados = int(db.executesql(pending_sql, pending_params)[0][0])
+        return response.json(dict(
+            total=total,
+            dispatched=total - no_despachados,
+            notDispatched=no_despachados,
+        ))
 
     def OPTIONS(*args, **vars):
         raise HTTP(200, **headers)
