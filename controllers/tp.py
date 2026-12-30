@@ -132,6 +132,27 @@ def reportes():
 
 
 @request.restful()
+def reportes_contadores():
+    @rest.require_membership('despachador')
+    def GET(area_id=None):
+        from applications.dar.modules.db.despachador import pending_query
+
+        area_q = db.tppendiente_area.area_id == area_id
+        total = db(area_q).count()
+        no_despachados = db(area_q & pending_query(db.tppendiente_area)).count()
+        return response.json(dict(
+            total=total,
+            dispatched=total - no_despachados,
+            notDispatched=no_despachados,
+        ))
+
+    def OPTIONS(*args, **vars):
+        raise HTTP(200, **headers)
+
+    return locals()
+
+
+@request.restful()
 def despachado():
     @rest.require_membership('despachador')
     def GET(averia_id=None):
